@@ -1,4 +1,5 @@
 import csv
+import subprocess
 from pathlib import Path
 from statistics import mean
 
@@ -76,6 +77,24 @@ def main():
     movie = "motion.mp4"
     _, seconds, rss = render(first, count, SMALL, SAMPLES, movie)
     rows.append((movie, first, count, *SMALL, SAMPLES, seconds, count / seconds, rss))
+    subprocess.run(['ffmpeg','-v','error','-y','-i',movie,'-vf',
+                    'select=not(mod(n\\,3)),scale=640:360:in_color_matrix=bt709,tile=2x3',
+                    '-frames:v','1','-q:v','2',str(OUT / 'motion.jpg')], check=True)
+    # Extra handles on both sides of the edits reveal transient camera collisions
+    # and show the portions of the travelling shots missed by the main stills.
+    gate = Image.new('RGB',(1600,10*246),'#0c1016')
+    draw = ImageDraw.Draw(gate)
+    label = font(17)
+    for index, frame in enumerate((0,105,135,149, 159,180,195,205, 238,255,278,299,
+                                   320,335,412,449, 462,470,486,498, 512,546,575,599,
+                                   611,634,657,693, 720,732,748,766, 780,798,813,839,
+                                   850,867,882,899)):
+        pixels, seconds, rss = render(frame, 1, (512,288), 2)
+        tile = Image.frombytes('RGB',(512,288),pixels).resize((400,225),Image.Resampling.LANCZOS)
+        x,y = (index%4)*400,(index//4)*246
+        gate.paste(tile,(x,y))
+        draw.text((x+6,y+226),f'{frame:03d}    {frame/30:.2f} s','#cfd5d9',font=label)
+    gate.save(OUT / 'edits.jpg', quality=91, optimize=True)
     performance(rows)
 
 

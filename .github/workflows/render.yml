@@ -1,10 +1,15 @@
 name: Render
+run-name: Film from preview ${{ inputs.preview_run }}
 
 on:
   workflow_dispatch:
     inputs:
+      preview_run:
+        description: Run ID of the visually approved Preview from this commit
+        required: true
+        type: string
       samples:
-        description: Samples per pixel (positive integer)
+        description: Geometry samples per pixel (1–16)
         required: true
         type: number
         default: 3
@@ -18,12 +23,16 @@ concurrency:
 
 env:
   SAMPLES: ${{ inputs.samples }}
+  APPROVED_RUN: ${{ inputs.preview_run }}
 
 jobs:
   render:
     name: Render part ${{ matrix.part }}
     if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
     timeout-minutes: 240
     strategy:
       fail-fast: false
@@ -31,12 +40,18 @@ jobs:
       matrix:
         part: [0, 1, 2, 3, 4, 5]
     steps:
-      - name: Check sample count
+      - name: Require an approved preview and reject a duplicated delivery
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ ! "$SAMPLES" =~ ^[1-9][0-9]*$ ]]; then
-            echo '::error::Samples must be a positive integer.'
+          if [[ ! "$SAMPLES" =~ ^([1-9]|1[0-6])$ || ! "$APPROVED_RUN" =~ ^[0-9]+$ ]]; then
+            echo '::error::Expected 1 to 16 geometry samples and a numeric preview run ID.'
             exit 1
           fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$APPROVED_RUN" | jq -e --arg sha "$GITHUB_SHA" \
+            '.head_sha == $sha and .path == ".github/workflows/preview.yml" and .conclusion == "success"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/render.yml/runs?head_sha=$GITHUB_SHA&status=success" \
+            | jq -e --arg id "$APPROVED_RUN" 'all(.workflow_runs[]; .display_title != ("Film from preview " + $id))'
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -58,6 +73,9 @@ jobs:
 
   merge:
     needs: render
+    permissions:
+      actions: read
+      contents: read
     if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -76,6 +94,12 @@ jobs:
           path: parts
       - name: Verify frame ranges and build the ordered concat list
         run: python3 scripts/cloud/segments.py manifest
+      - uses: actions/download-artifact@v7
+        with:
+          name: preview
+          path: approved
+          run-id: ${{ inputs.preview_run }}
+          github-token: ${{ github.token }}
       - name: Compose the score
         run: /usr/bin/python3 src/audio/score.py mix.wav
       - name: Join segments and mux 48 kHz stereo AAC
@@ -87,6 +111,7 @@ jobs:
         id: verify
         run: |
           /usr/bin/python3 scripts/validation/verify.py BlackHoleCinema_1080p30.mp4 report
+          /usr/bin/python3 scripts/validation/compare.py approved report
           {
             echo '### BlackHoleCinema_1080p30.mp4'
             echo '```'

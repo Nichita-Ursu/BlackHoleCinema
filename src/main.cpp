@@ -65,8 +65,9 @@ std::vector<unsigned char> shoot(const Mesh& shipMesh,int frame,int w,int h,int 
                 velocity={dv.x,dv.y,depth};
             }
         }
+        color=color*shift;
         if(hits<spp)color+=sky.radiance(cam.ray(u/h,v/h))*float(spp-hits);
-        image.rgb[idx]=(hits==spp?color*shift:color)/float(spp);
+        image.rgb[idx]=color/float(spp);
         motionBuffer[idx]=velocity;
     }
     double shading=seconds(start)-build;
