@@ -65,7 +65,9 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: part-${{ matrix.part }}
-          path: part-${{ matrix.part }}.mp4
+          path: |
+            part-${{ matrix.part }}.mp4
+            part-${{ matrix.part }}.json
           if-no-files-found: error
           compression-level: 0
           retention-days: 1

@@ -22,11 +22,16 @@ jobs:
       - name: Install preview dependencies and build
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libembree-dev ffmpeg python3-pil
+          sudo apt-get install -y --no-install-recommends libembree-dev ffmpeg python3-pil python3-scipy python3-numpy
           make -j4
       - name: Benchmark stills, make contact sheet and encode motion sample
         run: /usr/bin/python3 scripts/cloud/preview.py
+      - name: Check AAC levels, timing and silence
+        run: |
+          /usr/bin/python3 src/audio/score.py mix.wav
+          /usr/bin/python3 scripts/validation/soundcheck.py
       - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
         with:
           name: preview
           path: preview/
