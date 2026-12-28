@@ -1,5 +1,6 @@
 import csv
 import subprocess
+import time
 from pathlib import Path
 from statistics import mean
 
@@ -12,6 +13,20 @@ SMALL = (1280, 720)
 STILLS = (15, 75, 150, 225, 300, 375, 450, 525, 600, 675, 750, 825, 885)
 HD_STILLS = (225, 645, 855)
 SAMPLES = 3
+
+
+def still(renderer, frame, size, samples):
+    width, height = size
+    start = time.perf_counter()
+    renderer.stdin.write(f'{frame} {width} {height} {samples}\n'.encode('ascii'))
+    renderer.stdin.flush()
+    data = renderer.stdout.read(width * height * 3)
+    elapsed = time.perf_counter() - start
+    if len(data) != width * height * 3:
+        raise RuntimeError(f'Incomplete still {frame}')
+    memory = Path(f'/proc/{renderer.pid}/status').read_text()
+    high = next(int(line.split()[1]) for line in memory.splitlines() if line.startswith('VmHWM:'))
+    return data, elapsed, high / 1024
 
 
 def font(size):
@@ -43,11 +58,11 @@ def performance(rows):
                          "wall_seconds", "fps", "renderer_peak_rss_mib"])
         writer.writerows(rows)
     report = ["### Preview performance", "",
-              "Still timings include renderer startup and RGB transfer. Motion includes encoding. "
-              "RSS is the renderer's peak resident memory for each invocation.", ""]
+              "Stills share the immutable mesh and sky tables. The first still includes their setup. "
+              "Motion includes encoding. RSS is the peak resident memory so far per process.", ""]
     for height in (720, 1080):
         times = [row[6] for row in rows if row[4] == height and row[2] == 1]
-        report.append(f"- {height}p, {len(times)} isolated frames: mean {mean(times):.3f} s, "
+        report.append(f"- {height}p, {len(times)} individual frames: mean {mean(times):.3f} s, "
                       f"range {min(times):.3f}–{max(times):.3f} s")
     report.extend(["", "File | Start (s) | Frames | Size | Samples | Wall (s) | fps | Peak RSS (MiB)",
                    "---|---:|---:|---:|---:|---:|---:|---:"])
@@ -60,13 +75,21 @@ def performance(rows):
 
 
 def main():
+    with subprocess.Popen(['build/cinema', 'batch'], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as renderer:
+        preview(renderer)
+        renderer.stdin.close()
+        if renderer.wait():
+            raise RuntimeError('Preview renderer failed')
+
+
+def preview(renderer):
     OUT.mkdir(exist_ok=True)
     rows = []
     tiles = {}
     for size, frames, suffix in ((SMALL, STILLS, ""), (HD, HD_STILLS, "-hd")):
         for frame in frames:
             name = f"f{frame:03d}{suffix}.jpg"
-            pixels, seconds, rss = render(frame, 1, size, SAMPLES)
+            pixels, seconds, rss = still(renderer, frame, size, SAMPLES)
             rows.append((name, frame, 1, *size, SAMPLES, seconds, 1 / seconds, rss))
             image = Image.frombytes("RGB", size, pixels)
             image.save(OUT / name, quality=93, optimize=True, subsampling=0)
@@ -89,7 +112,7 @@ def main():
                                    320,335,412,449, 462,470,486,498, 512,546,575,599,
                                    611,634,657,693, 720,732,748,766, 780,798,813,839,
                                    850,867,882,899)):
-        pixels, seconds, rss = render(frame, 1, (512,288), 2)
+        pixels, seconds, rss = still(renderer, frame, (512,288), 2)
         tile = Image.frombytes('RGB',(512,288),pixels).resize((400,225),Image.Resampling.LANCZOS)
         x,y = (index%4)*400,(index//4)*246
         gate.paste(tile,(x,y))
