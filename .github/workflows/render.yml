@@ -114,6 +114,9 @@ jobs:
         run: |
           /usr/bin/python3 scripts/validation/verify.py BlackHoleCinema_1080p30.mp4 report
           /usr/bin/python3 scripts/validation/compare.py approved report
+          sha256sum BlackHoleCinema_1080p30.mp4 > report/SHA256SUMS
+          stat -c %s BlackHoleCinema_1080p30.mp4 > report/bytes.txt
+          echo "${GITHUB_SHA}" > report/revision.txt
           {
             echo '### BlackHoleCinema_1080p30.mp4'
             echo '```'

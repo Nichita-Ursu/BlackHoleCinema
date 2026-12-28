@@ -189,6 +189,17 @@ def sound(work, report):
         f'L/R sample peaks {db(peak[0])} / {db(peak[1])} dBFS',
         f'- Last sample above -80 dBFS at {last:.5f} s · peak from 25.2 s to end: {db(tail)} dBFS',
     ])
+    report.lines.extend(['', '### Cue windows', '',
+                         'Peak of the decoded mix from each picture cue through the following 80 ms.', '',
+                         'Cue | Time (s) | Picture frame | Peak (dBFS)', '---|---:|---:|---:'])
+    for cue,at in [('Pressure',8.32),('Alarm',8.43),('Jet',11.2),('Jet',12.7),('Jet',14.1),
+                   ('Mast',15.55),('Arc',16.2),('Coolant',16.4),('Arc',17.7),('Arc',19.25),
+                   ('Joint',20.35),('Joint',21.3),('Joint',22.15),('Shutdown',22.4)]:
+        start = round(RATE * at)
+        near = levels[start:start+round(.08*RATE)].max()
+        report.check(near > 1e-4, f'Unexpected silence at {cue} {at:.2f} s')
+        report.lines.append(f'{cue} | {at:.2f} | {math.ceil(at*FPS)} | {db(near)}')
+    report.lines.append('')
     blocks = pcm.reshape(FRAMES, RATE // FPS, 2)
     return levels.reshape(FRAMES, -1).max(axis=1), np.sqrt(np.mean(blocks * blocks, axis=(1, 2)))
 

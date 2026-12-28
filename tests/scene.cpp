@@ -20,6 +20,10 @@ int main(){
     }
     for(bool present:modules)require(present,"missing main module");
     require(pieces>=200,"insufficient independent fragments");
+    for(float at:{11.2f,12.7f,14.1f})require(power(Finish::Jet,at+.06f)>.5f,"missing RCS impulse");
+    for(float at:{16.2f,17.7f,19.25f})require(power(Finish::Arc,at+.02f)>.4f,"missing electrical arc");
+    require(power(Finish::Engine,7)>.8f&&power(Finish::Engine,8.4f)<.25f,"missing pressure loss");
+    require(power(Finish::Engine,22.41f)==0&&power(Finish::Window,25)==0,"late power cutoff");
     for(const Tri& f:hull.tris){
         require(f.part<hull.parts.size(),"invalid mesh owner");
         require(finite(f.a)&&finite(f.b)&&finite(f.c),"non-finite vertex");
