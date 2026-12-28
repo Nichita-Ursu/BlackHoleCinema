@@ -45,6 +45,12 @@ int main(){
     require(std::abs(hit.dist-3.5f)<.001f&&dot(hit.normal,X)<-.99f,"incorrect intersection");
     require(len(poses.front()*hit.rest-(origin+X*hit.dist))<.0001f,"incorrect object coordinates");
     require(!trace.blocked(origin,X,3)&&trace.blocked(origin,X,4),"bad occlusion distance");
-    std::printf("Validated %zu triangles, %zu assemblies, %lu fragments and all 900 poses.\n",
-                hull.tris.size(),hull.parts.size(),pieces);
+    Mesh instances;
+    instances.begin(0,Kind::Chip,{});
+    instances.clips.push_back({Pose{{},Y},2,0});
+    Trace secondary(instances,poses);
+    require(secondary.hit(origin+Y,X,hit)&&hit.part==0,"missed latch instance");
+    require(len(poses.front()*hit.rest-(origin+Y+X*hit.dist))<.0001f,"incorrect instance coordinates");
+    std::printf("Validated %zu triangles, %zu assemblies, %lu fragments with %zu instances and all 900 poses.\n",
+                hull.tris.size(),hull.parts.size(),pieces,hull.clips.size());
 }

@@ -51,10 +51,12 @@ struct Trace::Data {
     Scene scene;
     const Tri* tris;
     const Pose* poses;
+    const Clip* clips;
+    const Tri* prototype=nullptr;
 
     Data(RTCDevice device, const Mesh& mesh, const std::vector<Pose>& transforms)
         : scene(rtcNewScene(device),rtcReleaseScene),
-          tris(mesh.tris.data()), poses(transforms.data()) {
+          tris(mesh.tris.data()), poses(transforms.data()), clips(mesh.clips.data()) {
         check(device,"scene creation",bool(scene));
         // One static build per frame, shared by all primary and shadow rays.
         rtcSetSceneBuildQuality(scene.get(),RTC_BUILD_QUALITY_MEDIUM);
@@ -91,8 +93,26 @@ struct Trace::Data {
             if (missingPose) throw std::invalid_argument("Trace: missing part transform");
             rtcCommitGeometry(geometry.get());
             check(device,"geometry commit");
-            const unsigned id = rtcAttachGeometry(scene.get(),geometry.get());
-            check(device,"geometry attachment",id!=RTC_INVALID_GEOMETRY_ID);
+            rtcAttachGeometryByID(scene.get(),geometry.get(),0);
+            check(device,"geometry attachment");
+        }
+        if(!mesh.clips.empty()){
+            static const Mesh source=clipPrototype();
+            static const std::vector<Pose> identity(1);
+            static const Data child(device,source,identity);
+            prototype=source.tris.data();
+            for(uint32_t i=0;i<mesh.clips.size();i++){
+                const Clip& clip=clips[i];
+                Pose m=transforms.at(clip.part)*clip.rest;
+                const V basis[4]{m.r.x*clip.scale,m.r.y*clip.scale,m.r.z*clip.scale,m.d};
+                Geometry instance(rtcNewGeometry(device,RTC_GEOMETRY_TYPE_INSTANCE),rtcReleaseGeometry);
+                check(device,"instance creation",bool(instance));
+                rtcSetGeometryInstancedScene(instance.get(),child.scene.get());
+                rtcSetGeometryTransform(instance.get(),0,RTC_FORMAT_FLOAT3X4_COLUMN_MAJOR,basis);
+                rtcCommitGeometry(instance.get());
+                rtcAttachGeometryByID(scene.get(),instance.get(),i+1);
+            }
+            check(device,"clip instancing");
         }
         rtcCommitScene(scene.get());
         check(device,"scene commit");
@@ -110,11 +130,15 @@ bool Trace::hit(V origin, V ray, Hit& out) const {
     rtcIntersect1(data->scene.get(),&query,nullptr);
     if (query.hit.geomID==RTC_INVALID_GEOMETRY_ID) return false;
 
-    const Tri& t = data->tris[query.hit.primID];
-    const Rot& r = data->poses[t.part].r;
+    const unsigned inst=query.hit.instID[0];
+    const Clip* clip=inst==RTC_INVALID_GEOMETRY_ID?nullptr:data->clips+inst-1;
+    const Tri& t = (clip?data->prototype:data->tris)[query.hit.primID];
+    const uint32_t part=clip?clip->part:t.part;
+    const Rot& r = data->poses[part].r;
     const float u = query.hit.u, v = query.hit.v;
-    const V rest = t.a+(t.b-t.a)*u+(t.c-t.a)*v;
+    V rest = t.a+(t.b-t.a)*u+(t.c-t.a)*v;
     V local = t.na+(t.nb-t.na)*u+(t.nc-t.na)*v;
+    if(clip){rest=clip->rest*(rest*clip->scale);local=clip->rest.r*local;}
     float squared = dot(local,local);
     if (!(squared>1.e-20f)) {
         local = r.inv({query.hit.Ng_x,query.hit.Ng_y,query.hit.Ng_z});
@@ -127,7 +151,7 @@ bool Trace::hit(V origin, V ray, Hit& out) const {
         normal = -normal;
         local = -local;
     }
-    out = {query.ray.tfar,normal,rest,local,t.mat,t.part};
+    out = {query.ray.tfar,normal,rest,local,t.mat,part};
     return true;
 }
 

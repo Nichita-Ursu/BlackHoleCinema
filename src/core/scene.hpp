@@ -92,10 +92,12 @@ struct Part {
 };
 struct Tri { V a,b,c,na,nb,nc;Mat mat;uint32_t part; };
 struct Lamp {V p,color;float radius;uint32_t part;Finish finish;};
+struct Clip {Pose rest;float scale;uint32_t part;};
 struct Mesh {
     std::vector<Part> parts;
     std::vector<Tri> tris;
     std::vector<Lamp> lights;
+    std::vector<Clip> clips;
     uint32_t active=0;
     void begin(int module,Kind kind,V pivot){active=uint32_t(parts.size());parts.push_back({module,kind,pivot,active});}
     void light(V p,V color,float radius,Finish f){lights.push_back({p,color,radius,active,f});}
@@ -107,6 +109,7 @@ struct Mesh {
     void ball(V center,V radii,Mat m,int slices=12,int stacks=8,Rot r={});
     void ring(V center,V axis,float major,float minor,Mat m,int slices=24,int sides=6);
 };
+Mesh clipPrototype(); // identical folded latches share one Embree child scene
 void ship(Mesh& m); // static rest geometry in metres, +X bow, Y dorsal, Z starboard
 void fragments(Mesh& m); // append generated debris and nearby rocks in rest space
 Pose body(float t); // motion relative to centre of mass
