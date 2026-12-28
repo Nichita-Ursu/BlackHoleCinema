@@ -11,7 +11,7 @@ from cinema import FPS, HD, render, summary
 OUT = Path("preview")
 SMALL = (1280, 720)
 STILLS = (15, 75, 150, 225, 300, 375, 450, 525, 600, 675, 750, 825, 885)
-HD_STILLS = (225, 645, 855)
+HD_STILLS = (75, 225, 375, 525, 645, 855)
 SAMPLES = 3
 
 
@@ -37,7 +37,7 @@ def font(size):
 
 
 def contact_sheet(tiles):
-    # Frame 225 is rendered at both sizes; use its HD thumbnail in the timeline.
+    # Where both sizes are available use the HD thumbnail in the timeline.
     sheet = Image.new("RGB", (1600, 64 + 338 * ((len(tiles) + 2) // 3)), "#0c1016")
     draw = ImageDraw.Draw(sheet)
     label = font(22)
@@ -64,6 +64,7 @@ def performance(rows):
         times = [row[6] for row in rows if row[4] == height and row[2] == 1]
         report.append(f"- {height}p, {len(times)} individual frames: mean {mean(times):.3f} s, "
                       f"range {min(times):.3f}–{max(times):.3f} s")
+    report.append(f"- Estimated aggregate for 900 frames before encoding and setup: {900 * mean(times) / 60:.2f} runner-minutes.")
     report.extend(["", "File | Start (s) | Frames | Size | Samples | Wall (s) | fps | Peak RSS (MiB)",
                    "---|---:|---:|---:|---:|---:|---:|---:"])
     for name, first, count, width, height, samples, seconds, fps, rss in rows:
