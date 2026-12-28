@@ -23,7 +23,9 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libembree-dev
-          make -j4
+          make -j4 build/cinema build/check
+      - name: Check the geometry, camera, dynamics and ray queries
+        run: build/check
       - name: Check two independent renders of frame 400 at 1080p
         run: python3 scripts/cloud/validate.py
       - name: Validate WebGL in Chrome
