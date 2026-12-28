@@ -1,0 +1,111 @@
+name: Render
+
+on:
+  workflow_dispatch:
+    inputs:
+      samples:
+        description: Samples per pixel (positive integer)
+        required: true
+        type: number
+        default: 3
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blackholecinema-render
+  cancel-in-progress: false
+
+env:
+  SAMPLES: ${{ inputs.samples }}
+
+jobs:
+  render:
+    name: Render part ${{ matrix.part }}
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    steps:
+      - name: Check sample count
+        run: |
+          if [[ ! "$SAMPLES" =~ ^[1-9][0-9]*$ ]]; then
+            echo '::error::Samples must be a positive integer.'
+            exit 1
+          fi
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install render dependencies and build
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libembree-dev ffmpeg
+          make -j4
+      - name: Stream 150 frames into H.264 and verify the segment
+        run: python3 scripts/cloud/segments.py render ${{ matrix.part }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ matrix.part }}
+          path: part-${{ matrix.part }}.mp4
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+
+  merge:
+    needs: render
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install muxing, scoring and verification dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg python3-numpy python3-pil python3-scipy
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: part-*
+          merge-multiple: true
+          path: parts
+      - name: Verify frame ranges and build the ordered concat list
+        run: python3 scripts/cloud/segments.py manifest
+      - name: Compose the score
+        run: /usr/bin/python3 src/audio/score.py mix.wav
+      - name: Join segments and mux 48 kHz stereo AAC
+        run: |
+          ffmpeg -hide_banner -nostdin -y -f concat -safe 1 -i parts/segments.ffconcat -i mix.wav \
+            -map 0:v:0 -map 1:a:0 -map_metadata -1 -c:v copy -video_track_timescale 30000 \
+            -c:a aac -ar 48000 -ac 2 -b:a 256k -movflags +faststart BlackHoleCinema_1080p30.mp4
+      - name: Verify picture and sound
+        id: verify
+        run: |
+          /usr/bin/python3 scripts/validation/verify.py BlackHoleCinema_1080p30.mp4 report
+          {
+            echo '### BlackHoleCinema_1080p30.mp4'
+            echo '```'
+            ffprobe -v error -show_entries 'stream=codec_name,width,height,avg_frame_rate,nb_frames,pix_fmt,color_space,color_range,sample_rate,channels,bit_rate:format=duration,size' BlackHoleCinema_1080p30.mp4
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() && (steps.verify.outcome == 'success' || steps.verify.outcome == 'failure') }}
+        with:
+          name: report
+          path: report/
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+      - uses: actions/upload-artifact@v6
+        with:
+          name: film
+          path: BlackHoleCinema_1080p30.mp4
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+          overwrite: true

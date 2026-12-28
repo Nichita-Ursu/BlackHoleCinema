@@ -1,0 +1,30 @@
+name: Validate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blackholecinema-render
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install Embree and build
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libembree-dev
+          make -j4
+      - name: Check two independent renders of frame 400 at 1080p
+        run: python3 scripts/cloud/validate.py
+      - name: Validate WebGL in Chrome
+        run: node scripts/validation/webgl.mjs
