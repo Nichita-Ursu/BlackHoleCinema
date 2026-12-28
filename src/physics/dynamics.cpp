@@ -108,8 +108,8 @@ struct Formation {
         static const Separation release;
         // Bearing recoil, in m/s and degrees/s. Only the radial component of
         // the growing separation is attributed to the gravitational gradient.
-        constexpr V shear[]{{0,2.7f,-1.9f},{0,-4.1f,2.1f},{0,3.4f,2.4f},{0,-2.2f,-1.6f}};
-        constexpr V torque[]{{9,-2,-2.1f},{-12,3.6f,3},{14,-3,-4},{-9,-4,4},{5,1.5f,2.4f}};
+        constexpr V shear[]{{0,3.8f,-2.2f},{0,-7.4f,3.1f},{0,6.2f,3.4f},{0,-5.3f,-2.6f}};
+        constexpr V torque[]{{9,-2,-2.1f},{-14,4.6f,4},{19,-5,-6},{-13,-6,5},{8,4.5f,-4.4f}};
         const Rot base=attitude(u);
         V center[5]{},mean{};
         float common=0;
@@ -248,7 +248,7 @@ Pose loose(const Formation& now,const Part& p,float u,float start){
     V kick=norm(normal+.46f*rng.unit());
     float speed=rng.range(3,8.2f),rate=rng.range(.4f,1.45f);
     if(p.kind==Kind::Chip){
-        speed=rng.range(6.5f,17.f);
+        speed=rng.range(9.f,24.f);
         rate=rng.range(.83f,4.5f);
         if(foreground(p.id)){
             float across=p.module==3?-.68f:-.1f;

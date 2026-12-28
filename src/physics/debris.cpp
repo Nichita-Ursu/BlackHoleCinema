@@ -51,7 +51,7 @@ void hardware(Mesh& m){
     m.begin(source.module,Kind::Chip,p);
     V axis=rng.unit();
     Rot r=turn(axis,rng.range(0,tau));
-    float u=rng.next(),scale=early?.16f+.99f*u*u:.32f+2.57f*u*u;
+    float u=rng.next(),scale=early?.25f+1.2f*u*u:.54f+3.45f*u*u;
     if(close)scale=rng.range(1.65f,2.48f);
     float type=rng.next();
     if(close || type<.38f){
@@ -94,11 +94,26 @@ void stone(Mesh& m,Rng& rng,V p,float radius){
     }
     float reflectance=rng.range(.11f,.34f);
     Mat dust{Finish::Carbon,V{.93f,.84f,.77f}*reflectance,.08f,.79f};
+    auto facet=[&](auto&& self,V a,V b,V c,int level)->void{
+        if(level==0){
+            Mat surface=dust;
+            surface.color*=.72f+.55f*rnd(hash32(uint32_t(m.tris.size())));
+            m.tri(a,b,c,surface);return;
+        }
+        auto split=[&](V a,V b){
+            V v=(a+b)*.5f-p;
+            float rough=.09f*std::sin(v.x*11+v.y*9-v.z*7);
+            return p+norm(v)*(len(v)+len(a-b)*(.052f+rough));
+        };
+        V d=split(a,b),e=split(b,c),f=split(a,c);
+        self(self,a,d,f,level-1);self(self,d,b,e,level-1);
+        self(self,d,e,f,level-1);self(self,f,e,c,level-1);
+    };
     for(int i=0;i<7;i++){
-        int j=(i+1)%7;
-        m.tri(top,a[j],a[i],dust);
-        m.quad(a[i],a[j],b[j],b[i],dust);
-        m.tri(bottom,b[i],b[j],dust);
+        int j=(i+1)%7,l=radius>.45f?2:0;
+        facet(facet,top,a[j],a[i],l);
+        facet(facet,a[i],a[j],b[j],l);facet(facet,b[j],b[i],a[i],l);
+        facet(facet,bottom,b[i],b[j],l);
     }
 }
 } // namespace

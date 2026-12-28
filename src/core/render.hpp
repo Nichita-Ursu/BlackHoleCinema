@@ -37,7 +37,7 @@ inline V project(const View& cam,V p,int w,int h){
 }
 // Near the end, weak angular magnification stretches the remaining ship image
 // tangent to the shadow. The sky shader computes its own, much stronger bending.
-inline float stretch(float t){return smooth(25,28.4f,t)*.42f;}
+inline float stretch(float t){return smooth(25.38f,27.8f,t)*.52f;}
 inline float luminance(V a){return .2126f*a.x+.7152f*a.y+.0722f*a.z;}
 std::vector<unsigned char> develop(Plate& plate,const std::vector<V>& velocityDepth,
     const std::vector<Sprite>& sprites,const View& view,int frame);

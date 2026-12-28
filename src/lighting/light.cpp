@@ -28,6 +28,7 @@ Lighting::Lighting(const View& v,const Trace& tr,const std::vector<Pose>& ps,con
         float energy=power(lamp.finish,t);
         if(energy<.0001f)continue;
         lamp.p=poses[lamp.part]*lamp.p;lamp.color*=energy;
+        if(lamp.finish==Finish::Red){lamp.radius*=3.8f;lamp.color*=2.f;}
         lights.push_back(lamp);
     }
 }
@@ -37,7 +38,14 @@ V Lighting::shade(const Hit& hit,V ray,float px,uint32_t seed)const{
     if(mat.finish>=Finish::Engine){
         float drive=power(mat.finish,time);
         if(drive<.001f)return {.005f,.005f,.005f};
-        float profile=mat.finish==Finish::Engine?.55f+.45f*std::abs(dot(hit.normal,ray)):1.f;
+        if(mat.finish==Finish::Window){
+            // Interior emergency lighting on the dorsal lab and bridge buses.
+            float warning=sat((power(Finish::Red,time)-.04f)*.85f);
+            float relay=smooth(8.35f,9.36f,time)*smooth(15,58,hit.rest.x);
+            float red=relay*(.28f+.72f*warning);
+            return mix(mat.color*(.36f-.22f*relay),V{3.7f,.046f,.006f}*(.23f+.77f*warning),red)*drive;
+        }
+        float profile=mat.finish==Finish::Engine?.115f+.18f*std::abs(dot(hit.normal,ray)):1.f;
         return mat.color*(drive*profile);
     }
     V p=view.eye+ray*hit.dist+hit.normal*.008f;
@@ -50,8 +58,8 @@ V Lighting::shade(const Hit& hit,V ray,float px,uint32_t seed)const{
     };
     float boost=smooth(10,21,time);
     source(key,V{5.7f,2.72f,1.06f}*(1+boost*.46f),.145f);
-    source(warm,V{1.84f,1.13f,.65f},.22f);
-    source(fill,V{.56f,.83f,1.19f}*(1-boost*.46f),.24f);
+    source(warm,V{1.46f,.76f,.36f},.22f);
+    source(fill,V{.43f,.67f,.98f}*(1-boost*.43f),.24f);
     // Local occlusion is sampled separately from the long shadow rays.
     V tangent=norm(cross(std::abs(n.y)<.88f?Y:Z,n)),bitangent=cross(n,tangent);
     float phase=tau*rnd(seed),cs=std::cos(phase),sn=std::sin(phase);
@@ -67,7 +75,7 @@ V Lighting::shade(const Hit& hit,V ray,float px,uint32_t seed)const{
     V reflected=V{3.5f,1.62f,.51f}*((.67f*ring+stripe*facing)/(1+4*s.rough));
     if((stripe*facing+ring)>.025f && trace.blocked(p,r,120)) reflected*=.09f;
     V f=fresnel(f0,nv);
-    color+=((env+reflected)*f*(1-.49f*s.rough)+s.base*V{.078f,.09f,.118f}*(1-.65f*s.metal))*ambient;
+    color+=((env*.83f+reflected)*f*(1-.49f*s.rough)+s.base*V{.049f,.068f,.096f}*(1-.65f*s.metal))*ambient;
     for(const Lamp& l:lights){
         V d=l.p-p;float d2=dot(d,d),a=l.radius*l.radius;
         if(d2>121*a||dot(d,n)<=0)continue;
@@ -85,15 +93,16 @@ void Lighting::exhaust(std::vector<Sprite>& out)const{
             float burn=power(Finish::Engine,time);
             for(int i=0;i<36;i++){
                 float u=(i+.5f)/36.f;
-                float pulse=1+.095f*std::sin(u*39-time*27+l.part);
-                float sigma=l.radius*(.54f+.43f*u+.065f*std::sin(u*31));
-                V position=l.p+axis*(u*l.radius*(4+5*burn));
-                V c=l.color*(.046f*std::pow(1-u,2.6f)*pulse);
+                float pulse=1+.13f*std::sin(u*39-time*27+l.part);
+                float sigma=l.radius*(.33f+.35f*u+.027f*std::sin(u*31));
+                V position=l.p+axis*(u*l.radius*(3+4.4f*burn));
+                float near=smooth(50,210,len(view.eye-l.p));
+                V c=l.color*V{.40f,.59f,1.f}*((.0024f+.0053f*near)*std::pow(1-u,2.75f)*pulse);
                 out.push_back({position,c,sigma});
-                out.push_back({position,c*V{1.85f,1.24f,.9f},sigma*.53f});
+                out.push_back({position,c*V{2.4f,1.5f,.96f},sigma*.44f});
             }
         }else if(l.finish==Finish::Nav||l.finish==Finish::Red){
-            out.push_back({l.p,l.color*.13f,l.radius*.45f});
+            out.push_back({l.p,l.color*(l.finish==Finish::Red?.22f:.085f),l.radius*.41f});
         }
     }
 }

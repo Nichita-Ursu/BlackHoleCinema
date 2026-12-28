@@ -39,7 +39,7 @@ void shutter(Plate& src,const std::vector<V>& motion,const View& cam,float t){
         float length=std::sqrt(m.x*m.x+m.y*m.y);
         float blur=std::min(4.f,aperture*std::abs(1/m.z-1/focus));
         if(length<.48f&&blur<.38f)continue;
-        float scale=std::min(.38f,10.f/std::max(length,.01f))*(1-smooth(26,28,t));
+        float scale=std::min(.32f,7.35f/std::max(length,.01f))*(1-smooth(26,28,t));
         V sum=copy.rgb[i]*1.6f;float weight=1.6f;
         for(int j=0;j<8;j++){
             float q=(j-3.5f)/8;

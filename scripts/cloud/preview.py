@@ -109,8 +109,8 @@ def preview(renderer):
     gate = Image.new('RGB',(1600,10*246),'#0c1016')
     draw = ImageDraw.Draw(gate)
     label = font(17)
-    for index, frame in enumerate((0,105,135,149, 159,180,195,205, 238,255,278,299,
-                                   320,335,412,449, 462,470,486,498, 512,546,575,599,
+    for index, frame in enumerate((0,105,135,149, 159,180,195,205, 238,259,292,299,
+                                   343,386,429,449, 462,470,486,498, 512,534,580,599,
                                    611,634,657,693, 720,732,748,766, 780,798,813,839,
                                    850,867,882,899)):
         pixels, seconds, rss = still(renderer, frame, (512,288), 2)

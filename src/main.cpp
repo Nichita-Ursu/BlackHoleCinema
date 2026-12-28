@@ -27,8 +27,9 @@ std::vector<unsigned char> shoot(const Mesh& shipMesh,int frame,int w,int h,int 
     double build=seconds(start);
     Plate image(w,h);std::vector<V> motionBuffer(w*h);
     float pixel=1.f/(cam.focal*h);
-    float red=smooth(25.16f,28.28f,t);
-    V shift{1-.92f*red,(1-red)*(1-red),std::pow(1-red,4.f)};
+    float red=smooth(24.16f,27.18f,t);
+    float dim=1-smooth(25.9f,28.14f,t);
+    V shift=V{1+.54f*red,(1-red)*(1-red),std::pow(1-red,4.f)}*dim;
     float drag=stretch(t);
     V origin=project(cam,{},w,h);
     V tangent=norm(V{origin.y-(.5f-cam.hy)*h,cam.hx*h+.5f*w-origin.x,0});

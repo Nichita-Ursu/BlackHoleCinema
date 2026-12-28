@@ -234,8 +234,8 @@ struct Firmament {
         const float bulk=cloud(dir*3.7f), wisps=cloud(dir*12+V{4,9,2});
         const float mist=sat(.36f+.62f*bulk+.32f*wisps+.16f*cloud(dir*31));
         const float patch=sq(mist)*(.26f+.74f*smooth(-.4f,.68f,cloud(dir*6.8f)));
-        V result=V{.00064f,.00104f,.00192f}+V{.00062f,.00104f,.00163f}*mist
-                +V{.0038f,.0035f,.0041f}*patch;
+        V result=V{.00079f,.00125f,.00228f}+V{.00081f,.00137f,.0025f}*mist
+                +V{.0061f,.0067f,.0091f}*patch;
         const float spread=std::max(dr,dt);
         if(spread>=.0043f) return result;
         const float fade=1-smooth(.0025f,.0043f,spread);
@@ -307,7 +307,7 @@ struct Sky::Data {
             const float crossing=phase+image*pi;
             if(image && (b<=1 || crossing-.019f/A>pi+path.bend)) break;
             const float resolved=image==0?1.f:smooth(.35f,1.8f,(b-1)/pixel);
-            const float strength=image==0?1.f:(image==1?.84f:.68f);
+            const float strength=image==0?1.f:(image==1?.49f:.39f);
             // A tenuous cooler skin precedes the dense midplane on each visit.
             // The first-order cone displacement is in orbital angle, so its
             // apparent thickness varies across the image, including the caustic.
@@ -325,11 +325,26 @@ struct Sky::Data {
                 // Keplerian advection with a small inward drift. The reference
                 // epoch keeps the winding of the texture moderate over the shot.
                 const float orbit=invR*root;
-                const float travel=(time-12)*orbit*(skin?.441f:.5f);
+                const float travel=(time-12)*orbit*(skin?.305f:.355f);
                 const float theta=azimuth+image*pi+lift*along-travel+(skin?1.73f:0);
                 const float dx=1.5f*travel*radial, dy=1.5f*travel*tangent-pixel*slope/b;
                 const float angleFoot=std::sqrt(dx*dx+dy*dy+sq(.009f*orbit));
-                const auto gas=atlas.plasma.lookup(theta,std::log(r)+.005f*travel,angleFoot,dr);
+                float logR=std::log(r);
+                auto gas=atlas.plasma.lookup(theta,logR+.005f*travel,angleFoot,dr);
+                // Partially corotating magnetic domains: a second, much less
+                // sheared field breaks up long streaks in the brightest arcs.
+                if(!skin && dr<.18f){
+                    const float phi=azimuth+image*pi-.14f*time-.21f*travel;
+                    const V eddy{std::cos(phi),std::sin(phi),logR*1.48f};
+                    const float large=atlas.sky.cloud(eddy*8+V{7,4,time*.09f});
+                    const float medium=atlas.sky.cloud(eddy*28+V{large,9,large*1.2f});
+                    const float small=atlas.sky.cloud(eddy*68+V{3,medium,17});
+                    const float d=.95f*large+.67f*medium*(1-smooth(.009f,.04f,dr))
+                                +.44f*small*(1-smooth(.004f,.016f,dr));
+                    float wisps=smooth(.05f,.82f,d)*(1-smooth(.026f,.16f,dr));
+                    gas.light*=1-.79f*wisps;
+                    gas.dust=mix(gas.dust,1.f,.68f*wisps);
+                }
 
                 // A softened plunging edge near the ISCO, thermal falloff and
                 // a tempered Doppler boost (the observed band is not bolometric).
@@ -345,14 +360,14 @@ struct Sky::Data {
                 }
                 const float velocity=.43869134f*along*vr*root;
                 const float doppler=1/(1-velocity);
-                const float gain=doppler*std::sqrt(doppler)*(1.055f-.15f*invR);
+                const float gain=doppler*doppler*(1.055f-.15f*invR);
                 const float rim=1/(1+sq((edge-1.236f)/(.105f+blur)));
-                const float flux=3.12f*envelope*(1+.36f*rim)/((.85f+r*r)*(1+.028f*r*r));
+                const float flux=1.94f*envelope*(1+.28f*rim)/((.91f+r*r)*(1+.047f*r*r));
                 const float column=.91f+.129f/(.24f+A*vr);
                 const float light=flux*gas.light*gain*column*strength*(skin?.136f:1);
                 const float heat=sat(.891f*root+.28f*velocity+.077f*(gas.light-1)
                                    +.045f*rim-.103f*gas.dust-(skin?.095f:0));
-                const V tint{1,.152f+.687f*sq(heat),.023f+.53f*sq(sq(heat))};
+                const V tint{1,.124f+.629f*sq(heat),.018f+.46f*sq(sq(heat))};
                 result+=trans*tint*light;
                 const float opacity=skin?(.035f+.84f*gas.dust)/(1+.006f*r*r*r)
                         :(.76f+.12f*sat(gas.light)+.11f*gas.dust)/(1+.014f*r*r*r);
@@ -362,10 +377,10 @@ struct Sky::Data {
 
         // Higher orders are unresolved: convolve a narrow line with the pixel
         // footprint at constant integrated energy. Foreground gas can eclipse it.
-        const float width=std::sqrt(sq(.00158f)+sq(.43f*pixel));
+        const float width=std::sqrt(sq(.00131f)+sq(.43f*pixel));
         const float ring=(b-1.00145f)/width;
         if(std::abs(ring)<4) {
-            const float light=(2.26f+.92f*along)*(.00158f/width)*std::exp(-.5f*ring*ring);
+            const float light=(1.37f+.67f*along)*(.00131f/width)*std::exp(-.5f*ring*ring);
             result+=trans*V{1,.648f+.12f*along,.28f+.10f*along}*light;
         }
         if(b>1) result+=trans*background(ray,b,path);

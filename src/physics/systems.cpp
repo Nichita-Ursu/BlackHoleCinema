@@ -121,8 +121,8 @@ void coolant(std::vector<Sprite>& sprites,float t){
         Emitter gas(3,port,birth);
         float pressure=pulse(birth-16.4f,2.6f,.047f,.45f)*(1-.31f*(birth-16.4f)/2.6f);
         float energy=pressure*(1-smooth(.49f,1.17f,age))*(1-smooth(18.51f,19,t));
-        float sigma=.23f+age*rng.range(1.75f,3.13f);
-        V color=V{.105f,.142f,.18f}*(energy/(1+11*age));
+        float sigma=.13f+age*rng.range(.89f,2.23f);
+        V color=V{.092f,.131f,.18f}*(energy/(1+8*age));
         sprites.push_back({gas.at(velocity,age),color,sigma});
     }
 }
